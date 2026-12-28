@@ -1,6 +1,6 @@
 {
   "name": "@oukeming64-tech/codex-skills",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Evidence-first handoff auditing and documentation-sync skills for Codex and DeepSeek Harness.",
   "license": "MIT",
   "type": "module",

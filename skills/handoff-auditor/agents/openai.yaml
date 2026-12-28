@@ -1,4 +1,4 @@
 interface:
   display_name: "Handoff Auditor"
-  short_description: "Audit handoffs before accepting them"
-  default_prompt: "Use $handoff-auditor to review this handoff before accepting it."
+  short_description: "Verify handoff claims against the exact candidate"
+  default_prompt: "Use $handoff-auditor to check which claims are supported by this revision and what still blocks acceptance."

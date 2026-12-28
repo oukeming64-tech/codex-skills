@@ -1,4 +1,4 @@
 interface:
   display_name: "Docs Sync Guardian"
-  short_description: "Keep repo docs aligned with code changes"
-  default_prompt: "Use $docs-sync-guardian to check which docs need updating after this change."
+  short_description: "Find doc drift and apply only authorized corrections"
+  default_prompt: "Use $docs-sync-guardian to review this change for stale docs and show what needs updating."

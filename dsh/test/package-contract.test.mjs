@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -24,7 +25,7 @@ function readSkillName(skill) {
 test('package identity and attribution point to oukeming64-tech', () => {
   const pkg = readJson(manifestPath);
   assert.equal(pkg.name, '@oukeming64-tech/codex-skills');
-  assert.equal(pkg.version, '0.1.0');
+  assert.equal(pkg.version, '0.1.1');
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.author?.name, 'oukeming64-tech');
   assert.equal(pkg.author?.url, 'https://github.com/oukeming64-tech');
@@ -83,9 +84,31 @@ test('the public bundle contains only the selected first-wave skills', () => {
   }
 });
 
+test('the npm archive ships both complete skills and only the public bundle', () => {
+  const output = execFileSync('npm', [
+    'pack', '--dry-run', '--json', '--ignore-scripts', '--offline',
+  ], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' });
+  const [archive] = JSON.parse(output);
+  const pkg = readJson(manifestPath);
+  assert.equal(archive.name, pkg.name);
+  assert.equal(archive.version, pkg.version);
+  const expected = [
+    'LICENSE', 'README.md', 'package.json', 'dsh/cordis.patch.yml',
+    ...expectedSkills.flatMap(skill => [
+      'skills/' + skill + '/SKILL.md',
+      'skills/' + skill + '/agents/openai.yaml',
+    ]),
+  ];
+  assert.deepEqual(archive.files.map(file => file.path).sort(), expected.sort());
+  for (const file of archive.files) {
+    assert.ok(file.size > 0, file.path);
+  }
+});
+
 test('README documents exact install, uninstall, compatibility, and ownership', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   assert.match(readme, /@deepseek-ai\/dsh@0\.1\.0-rc\.6/);
+  assert.ok(readme.includes("dsh plugin --profile web add 'github:oukeming64-tech/codex-skills#main'"));
   assert.match(readme, /github:oukeming64-tech\/codex-skills#dsh-v0\.1\.0/);
   assert.match(readme, /remove @oukeming64-tech\/codex-skills/);
   assert.match(readme, /not an official DeepSeek product/i);

@@ -1,137 +1,36 @@
 ---
 name: handoff-auditor
-description: Audit implementation handoffs before accepting, merging, or declaring them complete. Use when Codex reviews another agent's claimed completion, a PR or branch handoff, release readiness, "done" status, or a specific completion claim where code, verification, docs and acceptance must agree. Especially useful for agent-to-agent workflows such as Hermes/Claude handoffs where build success alone is not enough.
+description: Audit a concrete completion claim, PR, branch, handoff or release for acceptance. Match the claimed behavior and delivery state to the candidate version, checks and required approvals. Ordinary edits and documentation sync do not need a handoff audit.
 ---
 
 # Handoff Auditor
 
-## Choose one owner
+Identify the decision the user needs and split the claim into independently checkable parts. A review is read-only. Fixing, merging, publishing or approving requires its own authorization. If already authorized, keep that work separate from the initial findings and verify the result again.
 
-Use this for an actual handoff or acceptance claim. Ordinary edits use the relevant targeted verification and docs-sync-guardian; they do not need a separate handoff audit. In a doc-memory project, reuse its current index and evidence for documentation checks instead of repeating its pipeline.
+## Worktree Safety Preflight
 
-## Overview
+- Identify the candidate, base and scope. Capture the branch, `HEAD`, staged, unstaged and untracked changes. In Git, start with `git status --short --branch` and `git rev-parse HEAD`. Preserve user work. Never clean, stash, reset, discard or switch the user's checkout to conduct an audit.
+- Compare the requested revisions or inspect files at the candidate commit. Local edits can mask a defect in a submitted branch. If the worktree differs, use a clean isolated copy of the candidate for a necessary safe check or mark that check unverified. Keep unrelated local changes out of the verdict.
+- Read the relevant project instructions, acceptance criteria and current docs. Do not load every historical document. Reuse existing doc-memory evidence when it covers the same version.
 
-Review a handoff as a claim that must be proven across code, behavior, documentation, and stated scope. Start by looking for contradictions; accept only when the repository state supports the claimed status.
+## Test each claim
 
-## Core Rule
+Use this trust order for observed facts. Prefer direct evidence at the claimed target, then reproducible checks on that version, then current project records. When they conflict, the handoff author's summary loses. Requirements still define what must be true.
 
-No evidence, no acceptance. A handoff is ready only when the current repository state, verification output, documentation, and stated scope all support the same conclusion.
+| Evidence Matrix | What to verify |
+| --- | --- |
+| Scope | Compare the actual diff with the promised behavior and explicit exclusions. Flag missing or surprising changes in the candidate. |
+| Implementation | Trace the user path and a likely failure case through the changed files. Cite the location of any defect. |
+| Verification | Match test output, CI, screenshots or build artifacts to the revision, environment and behavior under review. Check whether later changes invalidate earlier results. Run a focused safe check when needed. |
+| Documentation | Inspect affected guides, examples and current status. A stale “future” or “unfinished” statement blocks acceptance if it actually contradicts a required claim. A dated plan or pending rollout may be accurate. |
+| Data and compatibility | For format or API changes, check old inputs, migrations and representative round trips as applicable. |
+| Release and remote state | Verify pushed branches against the remote ref, PR state against the PR, and tags against their target commits. For releases or deployments, inspect the actual artifact or destination and version. |
+| Human acceptance | For required visual or product approval, look for a decision on this candidate. A build or screenshot alone cannot establish approval. |
 
-Use this trust order:
+For example, if CI passed on an earlier commit, inspect the intervening diff. A change to the tested behavior needs fresh evidence. An unrelated spelling fix may leave the earlier check relevant, but report which revision it covered.
 
-1. Current working tree, diff, branch, and `HEAD`.
-2. Running implementation, tests, build, typecheck, screenshots, or other live verification.
-3. Current project docs, specs, release notes, and handoff notes.
-4. The handoff author's summary.
+## Give the decision
 
-When these conflict, the handoff author's summary loses.
+Lead with the most serious finding or a concise verdict. For each disputed claim, give the target, direct evidence, impact and smallest next step. State verification gaps and unchecked edge cases that could change the decision. Use a compact matrix for complex cases. Unknown is not `N/A`. Reserve `N/A` for genuinely irrelevant criteria.
 
-## Audit Workflow
-
-### 1. Worktree Safety Preflight
-
-Before reviewing, capture the current branch and worktree state. Treat modified, staged, and untracked files as possibly user-owned work.
-
-- Read branch, `HEAD`, and dirty state before drawing conclusions.
-- Do not move, stash, clean, overwrite, reset, or discard files while auditing.
-- If the checkout contains unrelated changes, keep them out of the acceptance decision unless they affect the claimed work.
-- If a claim depends on pushed, tagged, released, or PR state, verify that remote state directly instead of assuming local state implies it.
-
-### 2. Establish the Claim
-
-Identify exactly what the handoff says is done:
-
-- Feature or fix name.
-- Claimed user-visible behavior.
-- Files or subsystems touched.
-- Tests, screenshots, builds, or manual checks claimed.
-- Explicit non-goals or deferred work.
-
-If the claim is vague, infer the smallest reasonable scope from the diff and docs, then call out the assumption.
-
-### 3. Read the Local Contract
-
-Before judging the handoff, read the project entry instructions that define "done":
-
-- Agent instructions such as `AGENTS.md`, `CLAUDE.md`, `HERMES.md`, or equivalent.
-- Current collaboration/status docs such as `COLLABORATION.md`, `ROADMAP.md`, project logs, specs, or release notes.
-- Architecture docs for changed modules.
-- The directly relevant spec for touched files.
-
-Do not load every historical document by default. Load old specs only when the current docs point there or the diff touches their completed area.
-
-### 4. Compare Claim to Diff
-
-Inspect the changed files and classify each change:
-
-- Intended implementation.
-- Required supporting change.
-- Test or verification artifact.
-- Documentation/status update.
-- Unrelated or surprising change.
-
-If unrelated changes are present, do not silently accept them. Separate them in the review or ask for scope clarification.
-
-### 5. Search for Stale Status
-
-Search current docs and handoff files for words that contradict the completion claim:
-
-- `next`, `todo`, `not done`, `unfinished`, `pending`, `blocked`, `known issue`.
-- Previous version labels that imply the feature is still future work.
-- Old roadmap bullets that describe the delivered behavior as upcoming.
-- Handoff notes that omit edge cases or verification evidence.
-
-Completion is blocked when current docs still describe the delivered work as future, unfinished, or unaccepted.
-
-### 6. Check Behavior and Edge Cases
-
-Run the most relevant deterministic checks available, then reason through edge cases the checks do not cover.
-
-For code handoffs, prefer:
-
-- Existing test suites or targeted tests near the changed code.
-- Typecheck, lint, or build when they are part of the repo's normal confidence path.
-- Browser/screenshot/manual visual checks for UI, rendering, layout, or animation behavior.
-- Data migration, serialization, preset, snapshot, and backward compatibility checks when data shape changes.
-
-Name unchecked edge cases explicitly. Do not imply that a build proves visual quality, product feel, or manual acceptance.
-
-### 7. Fill the Evidence Matrix
-
-Before deciding, make the missing evidence visible:
-
-| Surface | Evidence to collect | Blocks acceptance when |
-|---|---|---|
-| Scope | handoff claim, diff, touched files | diff includes unexplained scope or omits claimed work |
-| Implementation | current code, runtime behavior, tests | code does not implement the claim or regresses adjacent behavior |
-| Verification | commands, screenshots, CI, manual checks | required checks did not run or failed |
-| Documentation | current docs, specs, release notes | docs still describe the work as future, unfinished, or different |
-| Data/compatibility | migrations, saved data, schemas, presets, public API | changed shapes are undocumented or unverified |
-| Release/remote | branch, PR, tag, artifact, published surface | claimed shipped state is not visible remotely |
-| Human acceptance | user/product/visual approval notes | the project requires subjective approval and it has not happened |
-
-Use `N/A` only when the surface truly does not apply. Unknown is not `N/A`.
-
-### 8. Decide
-
-Lead with findings:
-
-- Block acceptance for real defects, stale docs, missing required verification, scope mismatch, or regressions.
-- Accept with caveats only when the caveats are outside the claimed scope and are clearly documented.
-- Accept when code, docs, tests/checks, and claimed scope agree.
-
-When accepting, summarize the evidence briefly. When blocking, include the smallest concrete fix needed for acceptance.
-
-## Review Output Shape
-
-Use this order:
-
-1. Findings, highest severity first, with file and line references when possible.
-2. Open questions or assumptions.
-3. Compact evidence matrix summary, including unknowns, when the review is not trivial.
-4. Verification run and gaps.
-5. Acceptance decision.
-
-Keep summaries secondary. The point is to decide whether the handoff is actually ready, not to congratulate the existence of a diff.
-
-If the handoff is itself a written handoff document, audit it against the repository. Do not accept a polished handoff note when the repo, docs, or remote state contradict it.
+Accept claims supported by the applicable evidence. Mark a contradicted claim as failed and a missing check as unverified. Keep acceptance blocked on required failures or gaps. Preserve verified partial results and separate any optional follow-up. A push, a merge, a release, a deployment and a user's acceptance are distinct events.
